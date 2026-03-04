@@ -5,10 +5,18 @@ import { db } from "@ogkit/db";
 import { webhookEndpoints, workspaces } from "@ogkit/db";
 import { eq } from "@ogkit/db";
 import { z } from "zod";
+import { isPublicUrl } from "@/lib/url-validation";
+
+const ALLOWED_EVENTS = ["image.done", "image.failed"] as const;
 
 const createSchema = z.object({
-  url: z.string().url(),
-  events: z.array(z.string()).default(["image.done", "image.failed"]),
+  url: z
+    .string()
+    .url()
+    .refine((u) => isPublicUrl(u), { message: "Webhook URL must be a public URL" }),
+  events: z
+    .array(z.enum(ALLOWED_EVENTS))
+    .default(["image.done", "image.failed"]),
 });
 
 export async function GET(req: NextRequest) {

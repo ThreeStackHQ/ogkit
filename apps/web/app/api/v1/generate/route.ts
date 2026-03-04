@@ -7,11 +7,16 @@ import { eq, and } from "@ogkit/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { PLAN_LIMITS } from "@/lib/stripe";
 import { getRenderQueue } from "@/lib/queue";
+import { isPublicUrl } from "@/lib/url-validation";
 
 const schema = z.object({
-  template_id: z.string(),
+  template_id: z.string().uuid(),
   variables: z.record(z.string()).default({}),
-  webhook_url: z.string().url().optional(),
+  webhook_url: z
+    .string()
+    .url()
+    .refine((u) => isPublicUrl(u), { message: "webhook_url must be a public URL" })
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -43,10 +48,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Monthly image quota exceeded" }, { status: 403 });
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.data }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.errors[0]?.message ?? "Validation failed" }, { status: 400 });
   }
 
   const { template_id, variables, webhook_url } = parsed.data;

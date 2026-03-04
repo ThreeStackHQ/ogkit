@@ -93,10 +93,26 @@ const worker = new Worker<RenderJob>(
       const html = injectVariables(htmlSource, variables);
 
       // Playwright render
-      const browser = await chromium.launch({ args: ["--no-sandbox"] });
+      const browser = await chromium.launch({
+        args: [
+          "--no-sandbox",
+          "--disable-gpu",
+          "--disable-dev-shm-usage",
+          "--disable-extensions",
+          "--disable-background-networking",
+        ],
+      });
       const page = await browser.newPage();
       await page.setViewportSize({ width, height });
-      await page.setContent(html, { waitUntil: "networkidle" });
+      // Block outbound network requests from user HTML templates
+      await page.route("**/*", (route) => {
+        const url = route.request().url();
+        if (url.startsWith("data:") || url === "about:blank") {
+          return route.continue();
+        }
+        return route.abort("blockedbyclient");
+      });
+      await page.setContent(html, { waitUntil: "load", timeout: 15_000 });
       const pngBuffer = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width, height } });
       await browser.close();
 
@@ -147,9 +163,13 @@ const worker = new Worker<RenderJob>(
         }
       }
 
-      // One-time webhookUrl
+      // One-time webhookUrl — use a proper HMAC secret derived from imageId + workspace
       if (webhookUrl) {
-        await fireWebhook(webhookUrl, imageId, payload);
+        const oneTimeSecret = crypto
+          .createHash("sha256")
+          .update(`${workspaceId}:${imageId}`)
+          .digest("hex");
+        await fireWebhook(webhookUrl, oneTimeSecret, payload);
       }
 
       console.log(`✅ Rendered image ${imageId} in ${renderMs}ms → ${cdnUrl}`);

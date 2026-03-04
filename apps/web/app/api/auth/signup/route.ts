@@ -5,14 +5,19 @@ import { z } from "zod";
 import { db } from "@ogkit/db";
 import { users, workspaces, subscriptions, workspaceApiKeys } from "@ogkit/db";
 import { eq } from "@ogkit/db";
+import { rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   name: z.string().min(1).max(100),
-  email: z.string().email(),
-  password: z.string().min(8),
+  email: z.string().email().max(255),
+  password: z.string().min(8).max(128),
 });
 
 export async function POST(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  if (!rateLimit(`signup:${ip}`, 5, 15 * 60_000)) {
+    return NextResponse.json({ error: "Too many signup attempts" }, { status: 429 });
+  }
   try {
     const body = await req.json();
     const { name, email, password } = schema.parse(body);

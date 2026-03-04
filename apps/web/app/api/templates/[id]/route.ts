@@ -37,12 +37,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   return NextResponse.json({ template });
 }
 
+const MAX_HTML_SIZE = 512_000; // 512 KB
+
 const updateSchema = z.object({
   name: z.string().min(1).max(200).optional(),
-  htmlSource: z.string().min(1).optional(),
+  htmlSource: z.string().min(1).max(MAX_HTML_SIZE).optional(),
   thumbnailUrl: z.string().url().nullable().optional(),
-  width: z.number().int().positive().optional(),
-  height: z.number().int().positive().optional(),
+  width: z.number().int().min(1).max(4096).optional(),
+  height: z.number().int().min(1).max(4096).optional(),
   isPublic: z.boolean().optional(),
 });
 

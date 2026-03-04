@@ -21,10 +21,13 @@ export async function POST(req: NextRequest) {
 
   const session = event.data.object as any;
 
+  const VALID_PLANS = ["pro", "business"] as const;
+
   switch (event.type) {
     case "checkout.session.completed": {
       const { workspaceId, plan } = session.metadata ?? {};
       if (!workspaceId || !plan) break;
+      if (!(VALID_PLANS as readonly string[]).includes(plan)) break;
 
       const stripeCustomerId = session.customer as string;
       const stripeSubscriptionId = session.subscription as string;

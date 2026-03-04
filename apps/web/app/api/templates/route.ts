@@ -18,12 +18,14 @@ function extractVariables(html: string): string[] {
   return Array.from(vars);
 }
 
+const MAX_HTML_SIZE = 512_000; // 512 KB
+
 const createSchema = z.object({
   name: z.string().min(1).max(200),
-  htmlSource: z.string().min(1),
+  htmlSource: z.string().min(1).max(MAX_HTML_SIZE),
   thumbnailUrl: z.string().url().optional(),
-  width: z.number().int().positive().default(1200),
-  height: z.number().int().positive().default(630),
+  width: z.number().int().min(1).max(4096).default(1200),
+  height: z.number().int().min(1).max(4096).default(630),
   isPublic: z.boolean().default(false),
 });
 
